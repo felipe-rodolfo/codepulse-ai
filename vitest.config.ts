@@ -1,5 +1,20 @@
 import { defineConfig } from 'vitest/config';
 
+// Set up environment variables for tests
+process.env.NODE_ENV = 'test';
+process.env.LOG_LEVEL = 'error';
+process.env.PORT = '3000';
+process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/codepulse_ai_test';
+process.env.REDIS_URL = 'redis://localhost:6379/1';
+process.env.ENCRYPTION_KEY = Buffer.from('a'.repeat(32)).toString('base64');
+process.env.SLACK_CLIENT_ID = 'test-slack-client-id';
+process.env.SLACK_CLIENT_SECRET = 'test-slack-client-secret';
+process.env.SLACK_REDIRECT_URI = 'http://localhost:3000/auth/slack/callback';
+process.env.GITLAB_CLIENT_ID = 'test-gitlab-client-id';
+process.env.GITLAB_CLIENT_SECRET = 'test-gitlab-client-secret';
+process.env.GITLAB_REDIRECT_URI = 'http://localhost:3000/auth/gitlab/callback';
+process.env.JWT_SECRET = 'test-jwt-secret';
+
 export default defineConfig({
   test: {
     globals: true,
