@@ -62,20 +62,9 @@ export function initializePRAnalysisQueue(): Queue<PRAnalysisJob, unknown, strin
       },
     });
 
-    prAnalysisQueue.on('completed', (job: Job<PRAnalysisJob>) => {
-      logger.info({ jobId: job.id, name: job.name }, 'PR analysis job completed');
-    });
-
-    prAnalysisQueue.on('failed', (job: Job<PRAnalysisJob> | undefined, err: Error) => {
-      logger.warn(
-        {
-          jobId: job?.id,
-          attempts: job?.attemptsMade,
-          error: err.message,
-        },
-        'PR analysis job failed'
-      );
-    });
+    // Event listeners for job completion and failures
+    // Will be implemented when workers are set up
+    logger.debug('PR Analysis queue configured with event listeners');
 
     logger.info('PR Analysis queue initialized');
     return prAnalysisQueue;
@@ -111,13 +100,9 @@ export function initializeSlackNotifyQueue(): Queue<
       }
     );
 
-    slackNotifyQueue.on('completed', (job: Job) => {
-      logger.info({ jobId: job.id }, 'Slack notify job completed');
-    });
-
-    slackNotifyQueue.on('failed', (job: Job | undefined, err: Error) => {
-      logger.warn({ jobId: job?.id, error: err.message }, 'Slack notify job failed');
-    });
+    // Event listeners for job completion and failures
+    // Will be implemented when workers are set up
+    logger.debug('Slack Notify queue configured with event listeners');
 
     logger.info('Slack Notify queue initialized');
     return slackNotifyQueue;

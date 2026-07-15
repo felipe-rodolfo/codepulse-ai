@@ -1,4 +1,4 @@
-import { sign } from 'jsonwebtoken';
+import { sign, verify } from 'jsonwebtoken';
 import { config } from '../config/env.js';
 import { query } from '../config/database.js';
 import { logger } from '../lib/logger.js';
@@ -192,7 +192,7 @@ export class AuthService {
       const jwtToken = this.generateJWT(user.id, 'slack');
 
       logger.info(
-        { user_id: user.id, slack_user_id },
+        { user_id: user.id, slack_user_id: user_id },
         'Slack OAuth callback successful'
       );
 
@@ -281,7 +281,7 @@ export class AuthService {
    */
   static verifyJWT(token: string): JWTPayload {
     try {
-      const payload = sign.verify(token, config.jwt.secret) as JWTPayload;
+      const payload = verify(token, config.jwt.secret) as JWTPayload;
       return payload;
     } catch (error) {
       logger.debug({ error }, 'JWT verification failed');

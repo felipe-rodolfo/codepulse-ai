@@ -13,15 +13,21 @@ import { logger } from './lib/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { authMiddleware, optionalAuthMiddleware } from './middleware/auth.js';
 import { AuthService } from './services/AuthService.js';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { JWTPayload } from './types/index.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    user?: JWTPayload;
+  }
+}
 
 let app: FastifyInstance | null = null;
 
 export async function createApp(): Promise<FastifyInstance> {
   const fastify = Fastify({
-    logger: logger,
+    logger: false,
     requestIdHeader: 'x-request-id',
-    requestIdLogLabel: 'requestId',
   });
 
   // Register CORS

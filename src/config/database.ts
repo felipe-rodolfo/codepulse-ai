@@ -37,7 +37,7 @@ export function getPool(): Pool {
   return pool;
 }
 
-export async function query<T = unknown>(
+export async function query<T extends Record<string, any> = Record<string, any>>(
   text: string,
   values?: unknown[]
 ): Promise<{ rows: T[]; rowCount: number }> {

@@ -2,15 +2,6 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
 import { AuthService } from '../services/AuthService.js';
 import { AuthenticationError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
-import type { JWTPayload } from '../types/index.js';
-
-declare global {
-  namespace FastifyInstance {
-    interface FastifyRequest {
-      user?: JWTPayload;
-    }
-  }
-}
 
 export async function authMiddleware(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   try {
