@@ -8,6 +8,7 @@ export async function cleanupDatabase(): Promise<void> {
 
     // Delete all data
     await query('DELETE FROM pr_cache');
+    await query('DELETE FROM monitored_channels');
     await query('DELETE FROM oauth_tokens');
     await query('DELETE FROM users');
 
@@ -36,13 +37,22 @@ export async function setupTestDatabase(): Promise<void> {
     if (!tablesExist.rows[0]?.exists) {
       logger.info('Creating test database schema');
       const fs = await import('fs');
-      const migrationFile = await fs.promises.readFile(
+
+      // Load initial schema
+      const initialSchema = await fs.promises.readFile(
         './migrations/001_initial_schema.sql',
         'utf-8'
       );
 
-      // Split by semicolon and execute each statement
-      const statements = migrationFile
+      // Load monitored channels migration
+      const monitoredChannelsMigration = await fs.promises.readFile(
+        './migrations/002_monitored_channels.sql',
+        'utf-8'
+      );
+
+      // Combine and execute
+      const allMigrations = initialSchema + '\n' + monitoredChannelsMigration;
+      const statements = allMigrations
         .split(';')
         .map(s => s.trim())
         .filter(s => s && !s.startsWith('--'));
@@ -52,6 +62,34 @@ export async function setupTestDatabase(): Promise<void> {
       }
 
       logger.info('Test database schema created');
+    } else {
+      // Check if monitored_channels table exists, if not create it
+      const monitoredChannelsExist = await query(
+        `SELECT EXISTS (
+          SELECT 1 FROM information_schema.tables
+          WHERE table_name = 'monitored_channels'
+        )`
+      );
+
+      if (!monitoredChannelsExist.rows[0]?.exists) {
+        logger.info('Creating monitored_channels table');
+        const fs = await import('fs');
+        const migrationFile = await fs.promises.readFile(
+          './migrations/002_monitored_channels.sql',
+          'utf-8'
+        );
+
+        const statements = migrationFile
+          .split(';')
+          .map(s => s.trim())
+          .filter(s => s && !s.startsWith('--'));
+
+        for (const statement of statements) {
+          await query(statement);
+        }
+
+        logger.info('Monitored channels table created');
+      }
     }
   } catch (error) {
     logger.error({ error }, 'Failed to setup test database');
