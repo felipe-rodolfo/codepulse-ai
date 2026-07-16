@@ -1,4 +1,4 @@
-import { sign, verify } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 import { config } from '../config/env.js';
 import { query } from '../config/database.js';
 import { logger } from '../lib/logger.js';
@@ -273,7 +273,7 @@ export class AuthService {
       exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60, // 7 days
     };
 
-    return sign(payload, config.jwt.secret);
+    return jwt.sign(payload, config.jwt.secret);
   }
 
   /**
@@ -281,7 +281,7 @@ export class AuthService {
    */
   static verifyJWT(token: string): JWTPayload {
     try {
-      const payload = verify(token, config.jwt.secret) as JWTPayload;
+      const payload = jwt.verify(token, config.jwt.secret) as JWTPayload;
       return payload;
     } catch (error) {
       logger.debug({ error }, 'JWT verification failed');
