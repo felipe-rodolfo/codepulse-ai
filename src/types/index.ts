@@ -25,8 +25,11 @@ export interface User {
 
 export interface PRAnalysisJob {
   mr_url: string;
-  user_id: string;
+  slack_event_ts: string;
   slack_channel_id: string;
+  slack_user_id: string;
+  notified_user_id: string;
+  detected_at: string;
   retry_count?: number;
 }
 
@@ -41,6 +44,9 @@ export interface AppConfig {
     clientId: string;
     clientSecret: string;
     redirectUri: string;
+    botToken: string;
+    appToken: string;
+    signingSecret: string;
   };
   gitlab: {
     clientId: string;
@@ -65,4 +71,15 @@ export interface AppError {
   message: string;
   statusCode: number;
   internal?: Record<string, unknown>;
+}
+
+export interface MonitoredChannel {
+  workspace_id: string;
+  channel_id: string;
+  user_id: string;
+}
+
+export interface ParsedMRUrl {
+  project_path: string;
+  mr_id: number;
 }
