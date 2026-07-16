@@ -13,6 +13,8 @@ import { logger } from './lib/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { authMiddleware, optionalAuthMiddleware } from './middleware/auth.js';
 import { AuthService } from './services/AuthService.js';
+import { slackEventListener } from './services/SlackEventListener.js';
+import { loadMonitoredChannels, startMonitoredChannelsReload, stopMonitoredChannelsReload } from './config/slack-channels.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { JWTPayload } from './types/index.js';
 
@@ -39,14 +41,16 @@ export async function createApp(): Promise<FastifyInstance> {
   fastify.get('/health', async (_request, reply) => {
     const dbConnected = await checkDatabaseConnection();
     const redisConnected = await checkRedisConnection();
+    const slackConnected = slackEventListener.isListenerConnected();
 
-    const status = dbConnected && redisConnected ? 'ok' : 'degraded';
+    const status = dbConnected && redisConnected && slackConnected ? 'ok' : 'degraded';
     const statusCode = status === 'ok' ? 200 : 503;
 
     return reply.status(statusCode).send({
       status,
       database: dbConnected ? 'connected' : 'disconnected',
       redis: redisConnected ? 'connected' : 'disconnected',
+      slack: slackConnected ? 'connected' : 'disconnected',
     });
   });
 
@@ -127,6 +131,15 @@ export async function start(): Promise<void> {
     initializePRAnalysisQueue();
     initializeSlackNotifyQueue();
 
+    // Load monitored channels and start auto-reload
+    await loadMonitoredChannels();
+    startMonitoredChannelsReload();
+
+    // Initialize Slack Event Listener
+    if (config.nodeEnv !== 'test') {
+      await slackEventListener.initialize();
+    }
+
     // Create Fastify app
     app = await createApp();
 
@@ -148,6 +161,8 @@ export async function stop(): Promise<void> {
     if (app) {
       await app.close();
     }
+    stopMonitoredChannelsReload();
+    await slackEventListener.close();
     await closeRedis();
     await closePool();
     logger.info('Application stopped');
