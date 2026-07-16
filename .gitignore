@@ -32,3 +32,13 @@ npm-debug.log*
 
 # Testing
 .vitest/
+
+
+# Local Claude Code settings
+.claude/settings.local.json
+.claude/.local/
+
+# Node modules, etc
+node_modules/
+.env
+.env.local
