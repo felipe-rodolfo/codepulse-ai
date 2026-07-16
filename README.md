@@ -67,6 +67,8 @@ redis-cli ping
 
 #### 3. Slack App Credentials
 
+**3a. OAuth (para autenticação de usuários)**
+
 1. Acesse https://api.slack.com/apps
 2. Clique em "Create New App"
 3. Escolha "From scratch"
@@ -74,8 +76,37 @@ redis-cli ping
 5. Workspace: selecione seu workspace
 6. Em "OAuth & Permissions":
    - **Redirect URLs:** Adicione `http://localhost:3000/auth/slack/callback`
-   - **Scopes:** Adicione `users:read`, `chat:write`
-7. Copie o **Client ID** e **Client Secret** do topo da página
+   - **Scopes:** Adicione `chat:read`, `chat:write`, `users:read`
+7. Copie o **Client ID** e **Client Secret** para `.env` como `SLACK_CLIENT_ID` e `SLACK_CLIENT_SECRET`
+
+**3b. Bot Token (para Socket Mode - T02)**
+
+1. Na mesma app, em "OAuth & Permissions":
+   - Verifique se os scopes incluem: `chat:read`, `chat:write`, `app_mentions:read`
+   - Copie o **Bot User OAuth Token** (começa com `xoxb-`) para `.env` como `SLACK_BOT_TOKEN`
+
+**3c. Socket Mode (para event listener - T02)**
+
+1. Na mesma app, em "Socket Mode":
+   - Clique em "Enable Socket Mode"
+   - Copie o **App-Level Token** (começa com `xapp-`) para `.env` como `SLACK_APP_TOKEN`
+
+**3d. Signing Secret (para validação de eventos - T02)**
+
+1. Na mesma app, em "Basic Information":
+   - Localize "App Credentials" → "Signing Secret"
+   - Copie o valor para `.env` como `SLACK_SIGNING_SECRET`
+
+**3e. Configurar monitored channels**
+
+Após iniciar a aplicação, você precisa inserir manualmente os canais que deseja monitorar no banco:
+
+```sql
+INSERT INTO monitored_channels (slack_workspace_id, slack_channel_id, user_id, enabled)
+VALUES ('T0000000000', 'C1234567890', 'USER_UUID_HERE', true);
+```
+
+Ou via API (implementado em T02+)
 
 #### 4. GitLab App Credentials
 
@@ -120,9 +151,15 @@ REDIS_URL=redis://localhost:6379
 
 ENCRYPTION_KEY=<saída do comando acima>
 
+# Slack OAuth (T01)
 SLACK_CLIENT_ID=<seu client id>
 SLACK_CLIENT_SECRET=<seu client secret>
 SLACK_REDIRECT_URI=http://localhost:3000/auth/slack/callback
+
+# Slack Socket Mode (T02)
+SLACK_BOT_TOKEN=xoxb-<seu bot token>
+SLACK_APP_TOKEN=xapp-<seu app-level token>
+SLACK_SIGNING_SECRET=<seu signing secret>
 
 GITLAB_CLIENT_ID=<seu app id>
 GITLAB_CLIENT_SECRET=<seu secret>
@@ -139,6 +176,7 @@ JWT_EXPIRY=7d
 npm run migrate
 # Ou manualmente:
 psql -U postgres -d codepulse_ai -f migrations/001_initial_schema.sql
+psql -U postgres -d codepulse_ai -f migrations/002_monitored_channels.sql
 ```
 
 ## Executar
@@ -193,6 +231,9 @@ npm test -- tests/unit/crypto.test.ts
 - `tests/unit/crypto.test.ts` — Encriptação/decriptação de tokens
 - `tests/unit/errors.test.ts` — Classes de erro customizadas
 - `tests/unit/config.env.test.ts` — Validação de variáveis de ambiente
+- `tests/unit/urlParser.test.ts` — Parser de URLs GitLab MR (T02)
+- `tests/unit/slack-verification.test.ts` — Validação de assinatura Slack (T02)
+- `tests/unit/deduplication.test.ts` — Lógica de deduplicação (T02)
 
 ### Testes de integração
 
@@ -200,6 +241,9 @@ npm test -- tests/unit/crypto.test.ts
 - `tests/integration/oauth-gitlab.test.ts` — Fluxo completo OAuth GitLab
 - `tests/integration/queue-retry.test.ts` — Retry automático em fila
 - `tests/integration/database-migrations.test.ts` — Migrações e schema
+- `tests/integration/slack-event-listener.test.ts` — Listener de eventos Slack (T02)
+- `tests/integration/monitored-channels.test.ts` — Carregamento de canais monitorados (T02)
+- `tests/integration/e2e-slack-to-queue.test.ts` — E2E: Slack → BullMQ (T02)
 
 **Cobertura mínima esperada:** 80% (aplicação crítica)
 
@@ -210,26 +254,32 @@ npm test -- tests/unit/crypto.test.ts
 ```
 src/
 ├── config/
-│   ├── env.ts           # Validação de env vars (zod)
-│   ├── database.ts      # Pool PostgreSQL
-│   └── redis.ts         # Client Redis + BullMQ queues
+│   ├── env.ts                   # Validação de env vars (zod)
+│   ├── database.ts              # Pool PostgreSQL
+│   ├── redis.ts                 # Client Redis + BullMQ queues
+│   └── slack-channels.ts        # Loader de canais monitorados (T02)
 ├── lib/
-│   ├── crypto.ts        # AES-256-GCM + Argon2
-│   ├── logger.ts        # Pino com mascaramento automático de tokens
-│   └── errors.ts        # Classes de erro customizadas
+│   ├── crypto.ts                # AES-256-GCM + Argon2
+│   ├── logger.ts                # Pino com mascaramento automático de tokens
+│   ├── errors.ts                # Classes de erro customizadas
+│   └── urlParser.ts             # Parser de URLs GitLab MR (T02)
 ├── services/
-│   ├── AuthService.ts   # OAuth2 (Slack + GitLab)
-│   ├── SlackService.ts  # Client Slack (future)
-│   └── GitLabService.ts # Client GitLab (future)
+│   ├── AuthService.ts           # OAuth2 (Slack + GitLab)
+│   ├── SlackEventListener.ts    # Socket Mode listener (T02)
+│   ├── SlackService.ts          # Client Slack (future)
+│   └── GitLabService.ts         # Client GitLab (future)
+├── handlers/
+│   └── slackEventHandler.ts     # Handler de eventos Slack (T02)
 ├── queues/
-│   ├── pr-analysis.ts   # Worker: análise de PR (future)
-│   └── slack-notify.ts  # Worker: notificação Slack (future)
+│   ├── pr-analysis.ts           # Worker: análise de PR (future)
+│   └── slack-notify.ts          # Worker: notificação Slack (future)
 ├── middleware/
-│   ├── errorHandler.ts  # Catch-all de erros
-│   └── auth.ts          # Validação de JWT
+│   ├── errorHandler.ts          # Catch-all de erros
+│   ├── auth.ts                  # Validação de JWT
+│   └── slack-verification.ts    # Validação de assinatura Slack (T02)
 ├── types/
-│   └── index.ts         # Tipos TypeScript globais
-└── main.ts              # Entry point Fastify
+│   └── index.ts                 # Tipos TypeScript globais
+└── main.ts                      # Entry point Fastify
 ```
 
 ### OAuth Flow
@@ -282,9 +332,15 @@ npm run dev 2>&1 | jq 'select(.msg | contains("OAuth"))'
 
 Níveis: `debug` (10), `info` (20), `warn` (30), `error` (40)
 
-## Próximos Passos (T02, T03...)
+## Status de Implementação
 
-- **T02:** Endpoints de análise de PR (integração com APIs Slack/GitLab)
+### Completado
+- **T01:** Infraestrutura base (Fastify, BullMQ, PostgreSQL, OAuth, JWT)
+
+### Em Progresso
+- **T02:** Event listener Slack via Socket Mode + detecção de URLs MR
+
+### Próximos Passos
 - **T03:** Análise de código e alertas de segurança
 - **T04:** Notificações em tempo real via Slack
 - **...** (ver `plans/codepulse-ai-mvp.md`)
