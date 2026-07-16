@@ -52,4 +52,13 @@ export function loadConfig(): AppConfig {
   };
 }
 
-export const config = loadConfig();
+let cachedConfig: AppConfig | null = null;
+
+export function getConfig(): AppConfig {
+  if (!cachedConfig) {
+    cachedConfig = loadConfig();
+  }
+  return cachedConfig;
+}
+
+export const config = getConfig();
